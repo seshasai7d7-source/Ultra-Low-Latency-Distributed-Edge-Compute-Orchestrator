@@ -101,6 +101,55 @@ async def test_send_after_close(router_setup):
         await transport.send(message)
 
 
+@pytest.mark.asyncio
+async def test_receive_drops_malformed_message_and_continues(router_setup):
+    router, transport = router_setup
+    await router.send_multipart([b"test-worker", b"not-json"])
+
+    message = Message(
+        message_type=MessageType.WORKER_HEARTBEAT,
+        sender_id="master",
+    )
+    await router.send_multipart([
+        b"test-worker",
+        message.model_dump_json().encode("utf-8"),
+    ])
+
+    received = await transport.receive(timeout_seconds=1)
+
+    assert received is not None
+    assert received.message_id == message.message_id
+
+
+@pytest.mark.asyncio
+async def test_receive_after_close_raises_transport_error(router_setup):
+    _, transport = router_setup
+    await transport.close()
+
+    with pytest.raises(ZeroMQTransportError, match="closed"):
+        await transport.receive(timeout_seconds=0.1)
+
+
+@pytest.mark.asyncio
+async def test_dealer_assigns_unique_identity_when_omitted():
+    endpoint = f"inproc://test-default-identities-{uuid4()}"
+    first = ZeroMQTransport(endpoint)
+    second = ZeroMQTransport(endpoint)
+
+    try:
+        assert first.identity
+        assert second.identity
+        assert first.identity != second.identity
+    finally:
+        await first.close()
+        await second.close()
+
+
 def test_empty_endpoint_rejected():
     with pytest.raises(ValueError):
         ZeroMQTransport("")
+
+
+def test_empty_identity_rejected():
+    with pytest.raises(ValueError, match="Identity cannot be empty"):
+        ZeroMQTransport("inproc://test-empty-identity", identity="")

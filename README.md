@@ -210,6 +210,8 @@ Phase 1 deliverables include: all module skeletons, shared Pydantic models, the 
 
 The ZeroMQ transport layer is implemented by **Developer S** as a concrete implementation of the `MessagingInterface` Protocol. The integration contract is defined in [`src/edge_orchestrator/messaging/interface.py`](src/edge_orchestrator/messaging/interface.py) — this file must not be modified without cross-team coordination.
 
+The ROUTER-DEALER topology, worker communication lifecycle, and agreed message payload contract are documented in [`docs/zeromq_networking.md`](docs/zeromq_networking.md).
+
 For local development and testing without a ZeroMQ installation, use the in-memory stub:
 
 ```python
